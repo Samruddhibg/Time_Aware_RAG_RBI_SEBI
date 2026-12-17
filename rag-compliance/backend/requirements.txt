@@ -12,9 +12,10 @@ pgvector==0.3.2
 
 # Embeddings & ML
 sentence-transformers==3.1.1
-torch==2.3.1+cpu --extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.3.1,<2.5
 transformers==4.44.0
 datasets==2.20.0
+pyarrow==16.1.0
 
 # PDF Parsing
 pdfplumber==0.11.2
@@ -45,3 +46,4 @@ locust==2.31.1
 tqdm==4.66.5
 loguru==0.7.2
 tenacity==8.5.0
+dateparser==1.2.0

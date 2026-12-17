@@ -62,7 +62,7 @@ async def _call_llm(
         f"{settings.llm_base_url.rstrip('/')}/chat/completions",
         json=payload,
         headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-        timeout=30,
+        timeout=settings.llm_timeout,
     )
     r.raise_for_status()
     content = r.json()["choices"][0]["message"]["content"]

@@ -3,6 +3,7 @@ routers/ask.py — POST /ask (SSE) and POST /feedback.
 """
 from __future__ import annotations
 
+from datetime import date
 import json
 from typing import AsyncIterator
 
@@ -26,10 +27,16 @@ async def _get_pool(request: Request):
 
 
 async def _event_generator(
-    pool, question: str, historical: bool
+    pool,
+    question: str,
+    historical: bool,
+    mode: str | None = None,
+    as_of: date | None = None,
 ) -> AsyncIterator[str]:
     """Convert rag_stream dicts into SSE-formatted strings."""
-    async for event in rag_stream(pool, question, historical=historical):
+    async for event in rag_stream(
+        pool, question, historical=historical, mode=mode, as_of=as_of
+    ):
         yield f"data: {json.dumps(event)}\n\n"
     yield "data: [DONE]\n\n"
 
@@ -46,10 +53,18 @@ async def ask(body: AskRequest, request: Request):
         data: [DONE]
     """
     pool = request.app.state.pool
-    logger.info(f"[/ask] q={body.question[:80]!r} historical={body.historical}")
+    logger.info(
+        f"[/ask] q={body.question[:80]!r} mode={body.mode} as_of={body.as_of} historical={body.historical}"
+    )
 
     return StreamingResponse(
-        _event_generator(pool, body.question, body.historical),
+        _event_generator(
+            pool,
+            body.question,
+            body.historical,
+            mode=body.mode,
+            as_of=body.as_of,
+        ),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

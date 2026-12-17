@@ -44,6 +44,12 @@ def test_ask_validation_missing_question():
     assert resp.status_code == 422
 
 
+def test_feedback_validation_rejects_zero():
+    """Feedback rating must be -1 or 1, never 0."""
+    resp = client.post("/api/feedback", json={"query_id": 1, "rating": 0})
+    assert resp.status_code == 422
+
+
 @pytest.mark.asyncio
 async def test_ask_sse_stream():
     """Test that /ask returns SSE format."""
@@ -70,7 +76,7 @@ async def test_ask_sse_stream():
                                          "retrieval_ms": 50, "total_ms": 100}}
 
     with patch("app.routers.ask.rag_stream", side_effect=mock_rag_stream):
-        with patch.object(app.state, "pool", MagicMock()):
+        with patch.object(app.state, "pool", MagicMock(), create=True):
             resp = client.post(
                 "/api/ask",
                 json={"question": "What is the KYC cash transaction limit?"},

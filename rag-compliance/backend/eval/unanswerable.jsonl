@@ -8,8 +8,18 @@
 {"question": "What is the RBI governor's tenure as mandated by circular?", "expected_refusal": true, "reason": "Governor tenure not covered in operational circulars"}
 {"question": "Which bank in India has the highest NPA ratio as per RBI data?", "expected_refusal": true, "reason": "Specific bank NPA data not in static circular corpus"}
 {"question": "What is SEBI's policy on meme stocks and social media pump-and-dump schemes specifically?", "expected_refusal": true, "reason": "No specific meme stock circular exists in corpus"}
-{"question": "What is the monthly reporting deadline for gold imports under RBI foreign exchange rules?", "expected_refusal": true, "reason": "Monthly deadline specifics may not be in available circulars"}
+{"question": "What is the monthly reporting deadline for gold imports under RBI foreign exchange rules?", "expected_refusal": true, "reason": "Monthly deadline specifics not in available circulars"}
 {"question": "How does RBI calculate the repo rate on non-banking days?", "expected_refusal": true, "reason": "Repo rate calculation mechanics not in compliance circulars"}
 {"question": "What is the SEBI penalty for insider trading using a family member's account?", "expected_refusal": true, "reason": "Specific case-based penalty not in generic circulars"}
 {"question": "What is the RBI circular number issued in 2099 about digital rupee?", "expected_refusal": true, "reason": "Future circular does not exist"}
 {"question": "How many banks have been granted in-principle approval by RBI this year?", "expected_refusal": true, "reason": "Dynamic data not in static document corpus"}
+{"question": "What is TRAI's tariff cap for domestic roaming SMS charges?", "expected_refusal": true, "reason": "TRAI telecom regulation is out of corpus"}
+{"question": "What is FSSAI's maximum permissible limit for trans fats in packaged foods?", "expected_refusal": true, "reason": "FSSAI food safety regulation is out of corpus"}
+{"question": "What is the PFRDA minimum contribution for NPS Tier-II accounts?", "expected_refusal": true, "reason": "PFRDA pension regulation is out of corpus"}
+{"question": "What is the Income Tax Act Section 80C deduction limit for FY 2027-28?", "expected_refusal": true, "reason": "Income tax statutes are out of corpus"}
+{"question": "What is the GST rate on commercial banking locker services in India?", "expected_refusal": true, "reason": "GST Council tax rates are out of corpus"}
+{"question": "What is the US SEC Rule 10b-5 insider trading penalty threshold?", "expected_refusal": true, "reason": "US SEC regulation is out of corpus"}
+{"question": "What is the European MiCA capital requirement for stablecoin issuers?", "expected_refusal": true, "reason": "EU MiCA regulation is out of corpus"}
+{"question": "What is the exact Mumbai branch address of the RBI Ombudsman office?", "expected_refusal": true, "reason": "Physical branch directory not in regulatory circulars"}
+{"question": "What is the current USD to INR reference exchange rate published by FBIL today?", "expected_refusal": true, "reason": "Live market rates not in static circular corpus"}
+{"question": "Which listed company paid the highest dividend in FY 2025-26?", "expected_refusal": true, "reason": "Company financial rankings not in circular corpus"}

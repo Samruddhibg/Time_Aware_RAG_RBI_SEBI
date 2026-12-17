@@ -116,12 +116,15 @@ def _scrape_pdf_url(html: str, base_url: str) -> str | None:
 
 def _get_rbi_pdf_url(html: str, page_url: str) -> str | None:
     """
-    RBI pages embed the PDF in an <object> or <iframe> tag,
-    or link to /rdocs/Content/PDFs/*.pdf
+    RBI pages embed the circular PDF in an <object>/<iframe>/<a href=".../rdocs/notification/PDFs/..."> tag.
+    Ignore promotional banner PDFs under /rdocs/content/pdfs/ (e.g. Utkarsh) when notification PDFs exist.
     """
     if not _BS4_AVAILABLE:
-        m = re.search(r'(?:src|href)=["\']([^"\']*(?:rdocs|upload)[^"\']*\.pdf)["\']',
-                      html, re.IGNORECASE)
+        m = re.search(
+            r'(?:src|href)=["\']([^"\']*rdocs/notification/PDFs/[^"\']*\.pdf)["\']',
+            html,
+            re.IGNORECASE,
+        )
         if m:
             href = m.group(1)
             return href if href.startswith("http") else urljoin(_RBI_PDF_BASE, href)
@@ -129,35 +132,50 @@ def _get_rbi_pdf_url(html: str, page_url: str) -> str | None:
 
     soup = BeautifulSoup(html, "lxml")
 
-    # Check <object data="...pdf">
-    obj = soup.find("object", attrs={"data": _PDF_HREF_RE})
-    if obj:
-        href = obj["data"]
+    def _resolve(href: str) -> str:
         return href if href.startswith("http") else urljoin(_RBI_PDF_BASE, href)
 
-    # Check <iframe src="...pdf">
-    frame = soup.find("iframe", src=_PDF_HREF_RE)
-    if frame:
-        href = frame["src"]
-        return href if href.startswith("http") else urljoin(_RBI_PDF_BASE, href)
+    # 1. Prefer official circular PDFs in /rdocs/notification/PDFs/
+    for tag_name, attr in (("a", "href"), ("object", "data"), ("iframe", "src"), ("embed", "src")):
+        for el in soup.find_all(tag_name, attrs={attr: True}):
+            val = el[attr]
+            if "rdocs/notification/pdfs/" in val.lower() and _PDF_HREF_RE.search(val):
+                return _resolve(val)
 
-    # Check <embed src="...pdf">
-    embed = soup.find("embed", src=_PDF_HREF_RE)
-    if embed:
-        href = embed["src"]
-        return href if href.startswith("http") else urljoin(_RBI_PDF_BASE, href)
+    # 2. Check <object>/<iframe/embed> excluding promotional content/pdfs banners
+    for tag_name, attr in (("object", "data"), ("iframe", "src"), ("embed", "src")):
+        for el in soup.find_all(tag_name, attrs={attr: _PDF_HREF_RE}):
+            val = el[attr]
+            if "utkarsh" not in val.lower():
+                return _resolve(val)
+
+    # 3. Fallback <a> .pdf excluding promotional banners
+    for a in soup.find_all("a", href=_PDF_HREF_RE):
+        val = a["href"]
+        if "utkarsh" not in val.lower() and "rdocs/content/pdfs/" not in val.lower():
+            return _resolve(val)
 
     return _scrape_pdf_url(html, page_url)
 
 
 def _get_sebi_pdf_url(html: str, page_url: str) -> str | None:
-    """SEBI pages use <a class="fileLink"> or direct PDF links."""
+    """SEBI pages use <iframe src=...pdf>, <iframe src=...?file=...pdf>, or <a class='fileLink'>."""
     if not _BS4_AVAILABLE:
         return _scrape_pdf_url(html, page_url)
 
     soup = BeautifulSoup(html, "lxml")
 
-    # SEBI-specific: <a class="fileLink">
+    # 1. SEBI viewer iframe / object / embed (very common on /legal/master-circulars/)
+    for tag_name, attr in (("iframe", "src"), ("object", "data"), ("embed", "src")):
+        for el in soup.find_all(tag_name, attrs={attr: True}):
+            val = el[attr]
+            if ".pdf" in val.lower():
+                # Handle viewer URLs like /web/?file=/sebi_data/...pdf
+                m_file = re.search(r"[?&]file=([^&]+\.pdf)", val, re.IGNORECASE)
+                href = m_file.group(1) if m_file else val
+                return href if href.startswith("http") else urljoin(_SEBI_PDF_BASE, href)
+
+    # 2. SEBI-specific: <a class="fileLink">
     link = soup.find("a", class_=re.compile(r"fileLink|download-link|pdf", re.I))
     if link and link.get("href"):
         href = link["href"]
@@ -283,9 +301,10 @@ def fetch_from_manifest(
     for entry in manifest:
         doc_id = entry["document_id"]
         url = entry.get("url", "")
+        url_page = entry.get("url_page", "")
         dest = out_dir / f"{doc_id}.pdf"
 
-        if not url:
+        if not url and not url_page:
             logger.warning(f"No URL for {doc_id} — skipping")
             fail += 1
             continue
@@ -298,11 +317,11 @@ def fetch_from_manifest(
             continue
 
         reg = entry.get("regulator", regulator)
-        # Try direct URL first; if it fails and url_page exists, try scraping that
-        success = download_pdf(url, dest, regulator=reg)
-        if not success and entry.get("url_page"):
-            logger.info(f"Direct URL failed, trying page scrape: {entry['url_page']}")
-            success = download_pdf(entry["url_page"], dest, regulator=reg)
+        # Try direct URL first; if missing or fails and url_page exists, scrape url_page
+        success = download_pdf(url, dest, regulator=reg) if url else False
+        if not success and url_page:
+            logger.info(f"Trying page scrape for {doc_id}: {url_page}")
+            success = download_pdf(url_page, dest, regulator=reg)
 
         if success:
             entry["local_path"] = str(dest)

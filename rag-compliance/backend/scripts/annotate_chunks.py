@@ -77,7 +77,7 @@ async def _llm_judge(
             f"{settings.llm_base_url.rstrip('/')}/chat/completions",
             json=payload,
             headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-            timeout=20,
+            timeout=settings.llm_timeout,
         )
         r.raise_for_status()
         verdict = r.json()["choices"][0]["message"]["content"].strip().lower()

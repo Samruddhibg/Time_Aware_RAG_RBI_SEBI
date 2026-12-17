@@ -20,6 +20,7 @@ FROM base AS deps
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \
+    && (pip install --no-cache-dir torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu || pip install --no-cache-dir "torch>=2.3.1") \
     && pip install --no-cache-dir -r requirements.txt
 
 # ── Application layer ─────────────────────────────────────────────────────────
@@ -30,6 +31,7 @@ ENV EMBED_MODEL=${EMBED_MODEL}
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONPATH=/app
+ENV HF_HOME=/app/.cache/huggingface
 
 COPY . .
 
