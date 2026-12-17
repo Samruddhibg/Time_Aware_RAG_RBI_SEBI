@@ -1,0 +1,3 @@
+# Place SEBI circular PDFs here.
+# Use fetch_docs.py to download them:
+#   python -m ingest.fetch_docs --regulator SEBI --manifest ../../data/raw/sebi_manifest.json --out .

@@ -1,5 +1,6 @@
-## Raw documents (add your PDFs here — do NOT commit to git)
-data/raw/
+## Raw documents (add your PDFs here — do NOT commit PDFs to git; commit manifests)
+data/raw/**/*.pdf
+data/raw/*.pdf
 
 ## Model checkpoints (large files — use HF Hub or DVC)
 models/
@@ -27,17 +28,11 @@ dist/
 
 ## Environment
 .env
+backend/.env
 *.local
 
-## IDE
-.vscode/
-.idea/
-*.swp
-
-## Logs & results (commit only final versions)
+## Logs & intermediate training artifacts (keep eval/results/ committed!)
 *.log
-eval/retrieval_results.json
-eval/generation_results.json
 data/training/
 
 ## OS

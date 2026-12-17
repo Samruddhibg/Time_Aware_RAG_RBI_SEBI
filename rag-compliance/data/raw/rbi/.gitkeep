@@ -1,0 +1,3 @@
+# Place RBI circular PDFs here.
+# Use fetch_docs.py to download them:
+#   python -m ingest.fetch_docs --regulator RBI --manifest ../../data/raw/rbi_manifest.json --out .
