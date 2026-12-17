@@ -9,7 +9,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 # ── Configuration (override via make VAR=value) ───────────────────────────────
-DB_URL          ?= postgresql://raguser:ragpass@localhost:5432/ragdb
+DB_URL          ?= postgresql://raguser:ragpass@localhost:5433/ragdb
 API_URL         ?= http://localhost:8000
 REGULATOR       ?= ALL
 ANNOTATE_MODE   ?= auto          # auto | llm | manual
@@ -138,6 +138,10 @@ fetch-sebi: ## Download only SEBI PDFs  [DATA]
 	  --manifest ../$(DATA)/raw/sebi_manifest.json \
 	  --out ../$(DATA)/raw/sebi
 
+.PHONY: fetch-lineages
+fetch-lineages: ## Discover & download 12+ RBI/SEBI supersession lineages  [DATA]
+	cd $(BACKEND) && $(PYTHON) -m ingest.discover_lineages --download
+
 .PHONY: ingest
 ingest: ## Parse PDFs → chunk → embed → upsert into PostgreSQL  [DATA]
 	cd $(BACKEND) && $(PYTHON) -m ingest.build_index \
@@ -180,11 +184,32 @@ synthetic: ## Generate synthetic (query, passage) training pairs via LLM  [TRAIN
 	  --max-chunks $(MAX_CHUNKS)
 
 .PHONY: negatives
-negatives: ## Mine hard negatives for each training pair  [TRAIN]
+negatives: ## Mine hard negatives + version-contrastive triplets  [TRAIN]
 	cd $(BACKEND) && $(PYTHON) -m training.mine_negatives \
 	  --pairs ../$(DATA)/training/synthetic_pairs.jsonl \
 	  --db-url $(DB_URL) \
-	  --out ../$(DATA)/training/pairs_with_negatives.jsonl
+	  --out ../$(DATA)/training/pairs_with_negatives.jsonl \
+	  --version-contrastive
+
+.PHONY: diff-compute
+diff-compute: ## Compute F2 clause-level diffs across supersession pairs  [DATA]
+	cd $(BACKEND) && $(PYTHON) -m ingest.diff_engine --db-url $(DB_URL)
+
+.PHONY: extract-obligations
+extract-obligations: ## Extract F3 structured obligations into PostgreSQL  [DATA]
+	cd $(BACKEND) && $(PYTHON) -m ingest.extract_obligations --db-url $(DB_URL)
+
+.PHONY: calibrate
+calibrate: ## Calibrate refusal threshold by F1 on answerable vs unanswerable  [EVAL]
+	cd $(BACKEND) && $(PYTHON) -m eval.calibrate_threshold --db-url $(DB_URL)
+
+.PHONY: bench
+bench: ## Run TimeRegBench ablations (A..G) and save timestamped results  [EVAL]
+	cd $(BACKEND) && $(PYTHON) -m eval.bench --db-url $(DB_URL) --api-url $(API_URL)
+
+.PHONY: update-readme
+update-readme: ## Regenerate README benchmark table from latest_ablation.json  [EVAL]
+	cd $(BACKEND) && $(PYTHON) -m scripts.update_readme_results
 
 .PHONY: finetune
 finetune: ## Fine-tune the embedding model on domain data  [TRAIN]
