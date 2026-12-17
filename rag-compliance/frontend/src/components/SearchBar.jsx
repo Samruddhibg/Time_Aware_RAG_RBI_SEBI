@@ -1,17 +1,17 @@
 /**
- * components/SearchBar.jsx — Query input with submit/cancel controls.
+ * components/SearchBar.jsx — Query input with submit/cancel controls and mode hint.
  */
 import React, { useRef, useEffect } from 'react';
 
 const PLACEHOLDER_QUERIES = [
   'What is the KYC cash transaction limit under RBI?',
-  'What are the NPA classification timelines?',
-  'What are SEBI\'s insider trading restrictions?',
+  'What was the equity settlement cycle as on 1 June 2019?',
+  'What changed in RBI KYC cash limits between versions?',
   'What is the minimum CRAR for scheduled banks?',
-  'What are priority sector lending targets for banks?',
+  'What are SEBI LODR disclosure timelines?',
 ];
 
-export function SearchBar({ onSubmit, onCancel, isLoading, historical }) {
+export function SearchBar({ onSubmit, onCancel, isLoading, mode, asOf }) {
   const inputRef = useRef(null);
   const placeholderIdx = useRef(Math.floor(Math.random() * PLACEHOLDER_QUERIES.length));
 
@@ -64,9 +64,6 @@ export function SearchBar({ onSubmit, onCancel, isLoading, historical }) {
               onClick={onCancel}
               aria-label="Cancel streaming"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="6" y="6" width="12" height="12" rx="2" />
-              </svg>
               Stop
             </button>
           ) : (
@@ -77,17 +74,24 @@ export function SearchBar({ onSubmit, onCancel, isLoading, historical }) {
               disabled={isLoading}
               aria-label="Submit question"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
               Ask
             </button>
           )}
         </div>
       </div>
-      {historical && (
+      {mode === 'as_of' && (
+        <div className="search-badge search-badge--asof" role="status">
+          <span>📅</span> Point-in-time retrieval — rules valid on {asOf || 'date parsed from question'}
+        </div>
+      )}
+      {mode === 'historical' && (
         <div className="search-badge search-badge--historical" role="status">
-          <span>🕐</span> Historical mode — superseded circulars included
+          <span>🕐</span> Historical mode — all versions (active + superseded) included
+        </div>
+      )}
+      {mode === 'naive' && (
+        <div className="search-badge search-badge--naive" role="status">
+          <span>⚠️</span> Naive baseline — temporal filter disabled (demo comparison)
         </div>
       )}
     </form>

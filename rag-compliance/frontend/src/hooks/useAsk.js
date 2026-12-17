@@ -1,9 +1,5 @@
 /**
- * hooks/useAsk.js — Streaming state management hook.
- *
- * Returns:
- *   { ask, cancel, state }
- *   state: { status, tokens, sources, queryId, refused, timings, error }
+ * hooks/useAsk.js — Streaming state management hook for RegTime.
  */
 import { useState, useRef, useCallback } from 'react';
 import { askStream, submitFeedback } from '../api/askStream.js';
@@ -15,6 +11,9 @@ const INITIAL_STATE = {
   sources: [],
   queryId: null,
   refused: false,
+  mode: 'current',
+  asOf: null,
+  verification: null,
   timings: null,
   error: null,
 };
@@ -31,8 +30,7 @@ export function useAsk() {
     setState(prev => ({ ...prev, status: 'done' }));
   }, []);
 
-  const ask = useCallback(async (question, historical = false) => {
-    // Cancel any in-flight request
+  const ask = useCallback(async (question, { mode = 'current', asOf = null } = {}) => {
     if (controllerRef.current) controllerRef.current.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -40,16 +38,23 @@ export function useAsk() {
     setState({
       ...INITIAL_STATE,
       status: 'loading',
+      mode,
+      asOf,
     });
 
     try {
       const tokens = [];
+      let finalAnswer = null;
       let sources = [];
-      let queryId = null;
-      let refused = false;
-      let timings = null;
+      let verification = null;
 
-      for await (const event of askStream({ question, historical, controller })) {
+      for await (const event of askStream({
+        question,
+        historical: mode === 'historical',
+        mode,
+        asOf,
+        controller,
+      })) {
         if (controller.signal.aborted) break;
 
         switch (event.type) {
@@ -72,21 +77,40 @@ export function useAsk() {
             }));
             break;
 
+          case 'replace':
+            finalAnswer = event.data;
+            setState(prev => ({
+              ...prev,
+              answer: finalAnswer,
+            }));
+            break;
+
+          case 'verification':
+            verification = event.data;
+            setState(prev => ({
+              ...prev,
+              verification,
+            }));
+            break;
+
           case 'done':
-            queryId = event.data.query_id;
-            refused = event.data.refused;
-            timings = {
-              retrieval_ms: event.data.retrieval_ms,
-              ttft_ms: event.data.ttft_ms,
-              total_ms: event.data.total_ms,
-            };
             setState(prev => ({
               ...prev,
               status: 'done',
-              queryId,
-              refused,
-              timings,
-              answer: tokens.join(''),
+              queryId: event.data.query_id,
+              refused: event.data.refused,
+              mode: event.data.mode || mode,
+              asOf: event.data.as_of || asOf,
+              verification: verification || {
+                status: event.data.verification_status || 'not_checked',
+                unverified: event.data.unverified_figures || [],
+              },
+              timings: {
+                retrieval_ms: event.data.retrieval_ms,
+                ttft_ms: event.data.ttft_ms,
+                total_ms: event.data.total_ms,
+              },
+              answer: finalAnswer !== null ? finalAnswer : tokens.join(''),
             }));
             break;
 

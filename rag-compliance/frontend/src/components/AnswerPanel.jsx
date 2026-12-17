@@ -1,20 +1,59 @@
 /**
- * components/AnswerPanel.jsx — Streaming answer with token-by-token rendering,
- * refusal state, timing display, and feedback buttons.
+ * components/AnswerPanel.jsx — Streaming answer with clickable citations,
+ * F4 figure verification badge, timing bar, and feedback buttons.
  */
 import React, { useEffect, useRef } from 'react';
 
+function VerificationBadge({ verification }) {
+  if (!verification || verification.status === 'not_checked') return null;
+  const map = {
+    verified: { cls: 'verif--ok', icon: '✓', label: 'All figures verified against sources' },
+    partially_verified: {
+      cls: 'verif--warn',
+      icon: '⚠',
+      label: `Partially verified (${(verification.unverified || []).join(', ')})`,
+    },
+    unverified: {
+      cls: 'verif--bad',
+      icon: '✗',
+      label: `Unverified figure(s): ${(verification.unverified || []).join(', ')}`,
+    },
+  };
+  const cfg = map[verification.status] || map.verified;
+  return (
+    <div className={`verif-badge ${cfg.cls}`} role="status">
+      <span>{cfg.icon}</span>
+      <span>{cfg.label}</span>
+    </div>
+  );
+}
+
 function ParsedAnswer({ text }) {
-  // Convert [1] citations to styled spans
   const parts = text.split(/(\[\d+\])/g);
+  const jumpToSource = (idx) => {
+    const el = document.getElementById(`source-${idx}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('source-card--highlight');
+      setTimeout(() => el.classList.remove('source-card--highlight'), 1500);
+    }
+  };
+
   return (
     <div className="answer-text" role="region" aria-label="Answer">
       {parts.map((part, i) => {
         if (/^\[\d+\]$/.test(part)) {
+          const num = part.slice(1, -1);
           return (
-            <sup key={i} className="citation-ref" title={`Source ${part.slice(1, -1)}`}>
+            <button
+              key={i}
+              type="button"
+              className="citation-ref"
+              title={`Jump to Source ${num}`}
+              onClick={() => jumpToSource(num)}
+            >
               {part}
-            </sup>
+            </button>
           );
         }
         return <span key={i}>{part}</span>;
@@ -23,10 +62,14 @@ function ParsedAnswer({ text }) {
   );
 }
 
-function TimingBar({ timings }) {
+function TimingBar({ timings, mode, asOf }) {
   if (!timings) return null;
   return (
     <div className="timing-bar" role="status" aria-label="Performance timings">
+      <span className="timing-item">
+        <span className="timing-label">Mode</span>
+        <span className="timing-value">{mode}{asOf ? ` (${asOf})` : ''}</span>
+      </span>
       <span className="timing-item">
         <span className="timing-label">Retrieval</span>
         <span className="timing-value">{timings.retrieval_ms}ms</span>
@@ -45,8 +88,8 @@ function TimingBar({ timings }) {
   );
 }
 
-export function AnswerPanel({ state, onFeedback }) {
-  const { status, answer, refused, timings, error } = state;
+export function AnswerPanel({ state, onFeedback, onSampleClick }) {
+  const { status, answer, refused, timings, verification, mode, asOf, error } = state;
   const cursorRef = useRef(null);
 
   useEffect(() => {
@@ -56,23 +99,30 @@ export function AnswerPanel({ state, onFeedback }) {
   }, [answer, status]);
 
   if (status === 'idle') {
+    const samples = [
+      'What is the KYC cash transaction limit?',
+      'What was the equity settlement cycle in 2019?',
+      'What changed in RBI KYC rules?',
+      'What is the IRDAI guideline for bancassurance?',
+    ];
     return (
       <div className="answer-panel answer-panel--empty">
         <div className="answer-empty-icon">⚖️</div>
-        <h2 className="answer-empty-title">RBI &amp; SEBI Compliance Assistant</h2>
+        <h2 className="answer-empty-title">RegTime — Point-in-Time Regulatory Intelligence</h2>
         <p className="answer-empty-subtitle">
-          Ask any question about Indian regulatory circulars, master directions,
-          or compliance requirements. Answers are grounded in official documents
-          with numbered citations.
+          Ask what an RBI or SEBI rule is today, what it was on any past date, or what
+          changed between versions. Every answer is cited and checked for numeric faithfulness.
         </p>
         <div className="answer-chips">
-          {[
-            'KYC requirements',
-            'NPA classification',
-            'Basel III capital norms',
-            'SEBI LODR disclosure',
-          ].map(chip => (
-            <span key={chip} className="answer-chip">{chip}</span>
+          {samples.map(chip => (
+            <button
+              key={chip}
+              type="button"
+              className="answer-chip answer-chip--btn"
+              onClick={() => onSampleClick?.(chip)}
+            >
+              {chip}
+            </button>
           ))}
         </div>
       </div>
@@ -85,7 +135,7 @@ export function AnswerPanel({ state, onFeedback }) {
         <div className="pulse-loader">
           <span /><span /><span />
         </div>
-        <p>Searching regulatory documents…</p>
+        <p>Searching bitemporal regulatory index…</p>
       </div>
     );
   }
@@ -106,8 +156,12 @@ export function AnswerPanel({ state, onFeedback }) {
       {refused && (
         <div className="refusal-badge" role="alert">
           <span>🚫</span>
-          <span>No sufficiently relevant circulars found for this query.</span>
+          <span>Refusal gate triggered — insufficient grounded evidence in corpus.</span>
         </div>
+      )}
+
+      {!refused && status === 'done' && (
+        <VerificationBadge verification={verification} />
       )}
 
       <div className="answer-body">
@@ -119,25 +173,25 @@ export function AnswerPanel({ state, onFeedback }) {
 
       {status === 'done' && (
         <>
-          <TimingBar timings={timings} />
+          <TimingBar timings={timings} mode={mode} asOf={asOf} />
           {!refused && onFeedback && (
             <div className="feedback-bar">
               <span className="feedback-label">Was this helpful?</span>
               <button
                 id="feedback-up"
+                type="button"
                 className="feedback-btn feedback-btn--up"
                 onClick={() => onFeedback(1)}
                 aria-label="Thumbs up"
-                title="Helpful"
               >
                 👍
               </button>
               <button
                 id="feedback-down"
+                type="button"
                 className="feedback-btn feedback-btn--down"
                 onClick={() => onFeedback(-1)}
                 aria-label="Thumbs down"
-                title="Not helpful"
               >
                 👎
               </button>

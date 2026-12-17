@@ -1,5 +1,5 @@
 /**
- * components/SourceList.jsx — Citation sources with circular numbers, dates, and status badges.
+ * components/SourceList.jsx — Citation sources with bitemporal validity intervals & status badges.
  */
 import React, { useState } from 'react';
 
@@ -12,6 +12,8 @@ const STATUS_CONFIG = {
 function SourceCard({ source, index }) {
   const [expanded, setExpanded] = useState(false);
   const status = STATUS_CONFIG[source.status] || STATUS_CONFIG.active;
+  const effFrom = source.effective_from || source.issue_date;
+  const effTo = source.effective_to || 'present';
 
   return (
     <div
@@ -26,9 +28,9 @@ function SourceCard({ source, index }) {
           <span className="source-circular">
             {source.circular_no || source.document_id}
           </span>
-          {source.issue_date && (
+          {effFrom && (
             <span className="source-date">
-              📅 {source.issue_date}
+              Valid: {effFrom} → {effTo}
             </span>
           )}
         </div>
@@ -36,13 +38,11 @@ function SourceCard({ source, index }) {
           {status.icon} {status.label}
         </span>
         <span className="source-sim">
-          {(source.similarity * 100).toFixed(0)}% match
+          {(source.similarity * 100).toFixed(0)}%
         </span>
       </div>
 
-      {source.title && (
-        <div className="source-title">{source.title}</div>
-      )}
+      {source.title && <div className="source-title">{source.title}</div>}
 
       {source.section && (
         <div className="source-section">
@@ -57,6 +57,7 @@ function SourceCard({ source, index }) {
 
       {source.text && source.text.length > 200 && (
         <button
+          type="button"
           className="source-expand-btn"
           onClick={() => setExpanded(e => !e)}
           aria-expanded={expanded}
@@ -70,7 +71,6 @@ function SourceCard({ source, index }) {
 
 export function SourceList({ sources }) {
   if (!sources || sources.length === 0) return null;
-
   const staleSources = sources.filter(s => s.status !== 'active');
 
   return (
@@ -82,7 +82,7 @@ export function SourceList({ sources }) {
         </h3>
         {staleSources.length > 0 && (
           <div className="stale-warning" role="alert">
-            ⚠️ {staleSources.length} superseded document{staleSources.length > 1 ? 's' : ''} in results
+            ⚠️ {staleSources.length} superseded/withdrawn document{staleSources.length > 1 ? 's' : ''} shown
           </div>
         )}
       </div>
